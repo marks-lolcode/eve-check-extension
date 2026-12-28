@@ -27,3 +27,6 @@ secrets.json
 
 # Claude Code worktrees
 .claude/worktrees/
+
+# Upload zip from npm run package
+*.zip

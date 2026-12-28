@@ -1,6 +1,6 @@
 ReadMe:
 
-EVE Gatecheck Linker — v2.7 — Last updated 2026-10-27
+EVE Gatecheck Linker — v2.8 — Last updated 2026-12-28
 
 This extension uses Aperture to open a check for whichever system you have
 selected:
@@ -15,7 +15,7 @@ It works by reading whichever system you have selected on your Aperture map. It
 takes the real system name from the Inspector panel, so it still works correctly
 on systems you have given an alias.
 
-Instillation Instructions:
+Installation Instructions:
 1) Download this repository (Code -> Download ZIP on GitHub) and extract it
    somewhere on your computer, or clone it with git.
 2) In Chrome, click on the Extensions button or select Extensions -> Manage Extensions from the kebab menu.

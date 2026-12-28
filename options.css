@@ -1,12 +1,12 @@
-/* options.css — v1.0 — Last updated 2026-07-26 */
+/* options.css — v1.1 — Last updated 2026-12-28 */
 
 :root {
   color-scheme: light dark;
   --fg: #101418;
   --muted: #5c6672;
   --bg: #ffffff;
-  --border: #c8ced6;
-  --accent: #1c7ed6;
+  --border: #767e88;
+  --accent: #1864ab;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -14,7 +14,7 @@
     --fg: #e6e9ed;
     --muted: #98a2ae;
     --bg: #1c1f24;
-    --border: #3a4048;
+    --border: #6b7480;
     --accent: #4dabf7;
   }
 }

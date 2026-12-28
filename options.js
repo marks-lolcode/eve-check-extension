@@ -1,5 +1,5 @@
 /* ========================================================================
-   File: options.js — v1.1 — Last updated 2026-10-27
+   File: options.js — v1.2 — Last updated 2026-12-28
    Purpose:
      Read/write the route destination hub in chrome.storage.sync under the key
      "destination". background.js reads the same key when building the Gatecheck
@@ -10,7 +10,8 @@
        script without a build step or ES modules, and the list rarely changes.
        If you add a hub, update HUBS in background.js and the <select> in
        options.html.
-     - Saving is immediate on change (debounced); there is no Save button.
+     - Saving is immediate on change; there is no Save button. No debounce: a
+       debounced save is lost if the page closes right after a pick.
    ======================================================================== */
 
 const select = document.getElementById('destination');
@@ -20,20 +21,16 @@ const status = document.getElementById('status');
 // same value; keep the two in step.
 const DEFAULT_DESTINATION = select.options[0].value;
 
-// sync allows roughly 120 writes a minute, and arrow-keying through the
-// dropdown fires a change event per step. Wait for the user to settle.
-const SAVE_DELAY_MS = 300;
-
-let statusTimer;
-let saveTimer;
 let savedValue;
 
 function showStatus(message) {
-  status.textContent = message;
-  clearTimeout(statusTimer);
-  statusTimer = setTimeout(() => {
-    status.textContent = '';
-  }, 2000);
+  // Stays until the next change: a timed clear is too short for screen-reader
+  // and low-vision users (WCAG 2.2.1).
+  // Clear first: a live region does not re-announce identical text.
+  status.textContent = '';
+  setTimeout(() => {
+    status.textContent = message;
+  }, 50);
 }
 
 // WHY validate against the <select>'s own options: storage is shared across
@@ -70,12 +67,9 @@ async function commit() {
   }
 }
 
-function save() {
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(commit, SAVE_DELAY_MS);
-}
-
-select.addEventListener('change', save);
+// sync allows ~120 writes a minute; one write per dropdown change is well
+// inside that, and commit() skips unchanged values.
+select.addEventListener('change', commit);
 
 // Follow edits made elsewhere (a second options page, another synced device) so
 // this page never shows a stale hub.
