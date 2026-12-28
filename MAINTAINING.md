@@ -44,8 +44,8 @@ separate surface and does not affect `onClicked`; adding a `default_popup` would
 `readSelectedSystem` is passed to `executeScript` by reference, which serializes
 it and runs it in the page. **It therefore cannot close over anything** — no
 imports, no outer constants, no helpers. It must stay entirely self-contained.
-`getDestination()` is used by `openGatecheck`, which runs in the service worker,
-not in the page.
+`getDestination()` and `routeFor()` run in the service worker, not in the page;
+the click listener passes the destination to `routeFor()`.
 
 ### Why J-space splits off
 
@@ -347,8 +347,9 @@ The alias row is the important one — it is the bug this design exists to preve
 and it is invisible unless you specifically alias something.
 
 Watch the service worker console while testing: `chrome://extensions` → this
-extension → "service worker". Every decision is logged under `[background]`,
-including the scanner's raw return value.
+extension → "service worker". Set `DEBUG = true` in `background.js` to trace every click under
+`[background]`, including the scanner's raw return value (off by default: the
+traces include the system name).
 
 ## Files
 
@@ -358,7 +359,7 @@ including the scanner's raw return value.
 | `options.html` / `options.css` / `options.js` | Options page. Destination hub only. |
 | `manifest.json` | MV3, shared by Chrome and Firefox. No `default_popup` — that is what makes `action.onClicked` fire. `background` lists both `service_worker` (Chrome) and `scripts` (Firefox); each browser ignores the other key and warns about it. `browser_specific_settings.gecko.id` is required for `storage.sync` on Firefox. Check with `npx web-ext lint`. |
 | `assets/icon*.png` | 16/32/48/128. Also the notification icon. |
-| `assets/screenshot-1280x800.png` | Chrome Web Store listing screenshot. Not loaded by the extension; leave it out of the upload zip. |
+| `assets/screenshot-1280x800.png` | Chrome Web Store listing screenshot. Not loaded by the extension; leave it out of the upload zip (`npm run package` already does; it zips the last **commit**, so commit first). |
 | `tests/scanner.test.js` | jsdom tests for the scanner. |
 | `readme.txt` | End-user install/usage. |
 | `PRIVACY.md` | Privacy policy. Its GitHub URL on `main` is the store listing's privacy link, so keep it in step with what `background.js` reads, opens and stores. |

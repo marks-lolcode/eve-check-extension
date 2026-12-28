@@ -1,4 +1,4 @@
-// tests/scanner.test.js — v1.3 — Last updated 2026-08-25
+// tests/scanner.test.js — v1.4 — Last updated 2026-12-28
 //
 // Tests readSelectedSystem() from background.js against fixtures rebuilt from
 // real Aperture v1.0.0-rc.14 DOM dumps.
@@ -12,6 +12,7 @@
 const { JSDOM } = require('jsdom');
 const fs = require('fs');
 const path = require('path');
+const assert = require('assert');
 
 // WHY extract from background.js rather than copy the function here: a copy
 // drifts, and a drifted copy tests nothing. background.js is a plain service
@@ -33,6 +34,30 @@ if (start === -1 || end === -1) {
   );
 }
 const readSelectedSystem = new Function(src.slice(start, end) + '; return readSelectedSystem;')();
+
+// Same trick for routeFor(), which also needs HUBS, DEFAULT_DESTINATION and
+// ERROR_MESSAGES from the same file.
+const marks = {
+  hubsStart: src.indexOf('const HUBS'),
+  hubsEnd: src.indexOf('// Flip to true'),
+  errStart: src.indexOf('const ERROR_MESSAGES'),
+  errEnd: src.indexOf('// Notifications can fail'),
+  fnStart: src.indexOf('// Pure: turns a scanner result'),
+  fnEnd: src.indexOf('function openTab(')
+};
+if (Object.values(marks).includes(-1)) {
+  throw new Error('Could not extract routeFor from background.js. Update the markers in this file.');
+}
+const routeFor = new Function(
+  src.slice(marks.hubsStart, marks.hubsEnd) +
+    src.slice(marks.errStart, marks.errEnd) +
+    src.slice(marks.fnStart, marks.fnEnd) +
+    '; return routeFor;'
+)();
+const HUBS = new Function(src.slice(marks.hubsStart, marks.hubsEnd) + '; return HUBS;')();
+const DEFAULT_DESTINATION = new Function(
+  src.slice(marks.hubsStart, marks.hubsEnd) + '; return DEFAULT_DESTINATION;'
+)();
 
 // --- Fixtures ---------------------------------------------------------------
 
@@ -160,7 +185,12 @@ function run(name, bodyHtml, expected) {
     got = { threw: String(err) };
   }
 
-  const ok = JSON.stringify(got) === JSON.stringify(expected);
+  let ok = true;
+  try {
+    assert.deepStrictEqual(got, expected);
+  } catch {
+    ok = false;
+  }
   results.push(ok);
   console.log(
     `${ok ? 'PASS' : 'FAIL'}  ${name}` +
@@ -254,6 +284,106 @@ run('connection selected -> not-a-system (must not use card-title)', decoyPanels
 run('Inspector panel hidden -> no-panel', decoyPanels, { error: 'no-panel' });
 
 run('empty page -> no-panel', '', { error: 'no-panel' });
+
+// --- Allowlist and Intel host pinning ---------------------------------------
+
+// Names outside [A-Za-z0-9' -]{1,40} must never reach a URL.
+for (const bad of ['Evil#frag', 'a:b', 'a/b', 'a?b', 'x'.repeat(41), 'Jita\u00e9']) {
+  run(
+    `unsafe name ${JSON.stringify(bad)} -> not-a-system`,
+    decoyPanels + inspectorWith('', bad, bad),
+    { error: 'not-a-system' }
+  );
+}
+for (const ok of ["Ala's-Hold 2", 'x'.repeat(40)]) {
+  run(`accepted name ${JSON.stringify(ok)}`, decoyPanels + inspectorWith('', ok, ok), { name: ok });
+}
+
+const jPanel = (href) =>
+  decoyPanels +
+  inspectorWith('', 'J123456', 'J123456') +
+  `<div class="react-grid-item"><button aria-label="Hide Intel"></button><a href="${href}">x</a></div>`;
+
+run('Intel link: path-smuggled zkillboard host -> no-intel', jPanel('https://evil.com/zkillboard.com/system/31000376'), {
+  error: 'no-intel'
+});
+run('Intel link: lookalike host zkillboard.com.evil.com -> no-intel', jPanel('https://zkillboard.com.evil.com/system/31000376/'), {
+  error: 'no-intel'
+});
+run('Intel link: 11-digit id -> no-intel', jPanel('https://zkillboard.com/system/31000376000/'), {
+  error: 'no-intel'
+});
+run('Intel link: non-numeric eveeye id -> no-intel', jPanel('https://eveeye.com/?system=abc'), {
+  error: 'no-intel'
+});
+run('Intel link: malformed href -> no-intel', jPanel('http://'), { error: 'no-intel' });
+run('Intel link: www. host accepted', jPanel('https://www.zkillboard.com/system/31000376/'), {
+  name: 'J123456',
+  systemId: '31000376'
+});
+run(
+  'Intel links: first id-bearing link wins',
+  decoyPanels +
+    inspectorWith('', 'J123456', 'J123456') +
+    `<div class="react-grid-item"><button aria-label="Hide Intel"></button>
+       <a href="https://eveeye.com/?system=31000001">E</a>
+       <a href="https://zkillboard.com/system/31000002/">Z</a></div>`,
+  { name: 'J123456', systemId: '31000001' }
+);
+
+// --- routeFor() --------------------------------------------------------------
+
+function check(name, got, expected) {
+  let ok = true;
+  try {
+    assert.deepStrictEqual(got, expected);
+  } catch {
+    ok = false;
+  }
+  results.push(ok);
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}` + (ok ? '' : `\n      got ${JSON.stringify(got)}`));
+}
+
+check('routeFor: k-space -> Gatecheck URL with hub', routeFor({ name: 'Perimeter' }, 'Amarr'), {
+  url: 'https://eve-gatecheck.space/eve/#Perimeter:Amarr:shortest',
+  label: 'Gatecheck'
+});
+check('routeFor: invalid hub -> default hub', routeFor({ name: 'Perimeter' }, 'Evil#'), {
+  url: 'https://eve-gatecheck.space/eve/#Perimeter:Jita:shortest',
+  label: 'Gatecheck'
+});
+check('routeFor: systemId -> k162', routeFor({ name: 'J123456', systemId: '31000376' }, 'Jita'), {
+  url: 'https://k-162.space/?system=31000376',
+  label: 'k162'
+});
+check('routeFor: unsafe name from a spoofed result is rejected', routeFor({ name: 'a#b:c' }, 'Jita').url, undefined);
+check('routeFor: non-digit systemId falls through to name', routeFor({ name: 'Perimeter', systemId: '1/../x' }, 'Jita').label, 'Gatecheck');
+check('routeFor: null result -> generic message', routeFor(null, 'Jita'), {
+  message: 'Could not find a selected system.'
+});
+check('routeFor: inherited key as error code -> generic message', routeFor({ error: 'constructor' }, 'Jita'), {
+  message: 'Could not find a selected system.'
+});
+check('routeFor: known error code -> its message', routeFor({ error: 'no-selection' }, 'Jita').message, 'No system selected. Click a system on the map, then try again.');
+
+// --- Drift guards ------------------------------------------------------------
+// MAINTAINING.md requires these to stay in step by hand; fail loudly instead.
+
+const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+const optionsHtml = read('options.html');
+const optionValues = [...optionsHtml.matchAll(/<option value="([^"]+)"/g)].map((m) => m[1]);
+check('drift: HUBS equals options.html <select> values', HUBS, optionValues);
+check('drift: DEFAULT_DESTINATION is the first <option>', DEFAULT_DESTINATION, optionValues[0]);
+
+const manifestVersion = JSON.parse(read('manifest.json')).version;
+check('drift: package.json version matches manifest', JSON.parse(read('package.json')).version, manifestVersion + '.0');
+for (const f of ['background.js', 'options.js', 'options.html', 'readme.txt']) {
+  const m = /v(\d+\.\d+)(?:\.\d+)? — Last updated/.exec(read(f));
+  const isOptions = f.startsWith('options');
+  // options.* carry their own file versions; the others track the manifest.
+  check(`drift: ${f} header has a version`, Boolean(m), true);
+  if (!isOptions) check(`drift: ${f} header matches manifest`, m?.[1], manifestVersion);
+}
 
 const passed = results.filter(Boolean).length;
 console.log(`\n${passed}/${results.length} passed`);

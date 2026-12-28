@@ -1,5 +1,5 @@
 /* ========================================================================
-   File: background.js — v2.6 — Last updated 2026-10-27
+   File: background.js — v2.8 — Last updated 2026-12-28
    Purpose:
      1) On toolbar click, inject a scanner into the active tab that reads the
         currently-selected system out of Aperture's Inspector panel.
@@ -156,38 +156,74 @@ function readSelectedSystem() {
 
 const ERROR_MESSAGES = {
   'no-panel':
-    "Aperture's Inspector panel is hidden. Show it in Aperture via Panels -> Inspector, then select a system.",
+    'Inspector panel not found. Is this an Aperture tab? If so, show it via Panels -> Inspector, then select a system.',
   'no-selection': 'No system selected. Click a system on the map, then try again.',
   'not-a-system': 'That selection is not a system. Click a system on the map, then try again.',
   'no-intel':
     "Wormhole systems need Aperture's Intel panel — it carries the system id k162 needs. Show it in Aperture via Panels -> Intel, then try again."
 };
 
+// Notifications can fail (OS-level notifications disabled). Fall back to a badge
+// so the click never ends in silence.
+let badgeTimer;
+const logErr = (what) => (err) => console.error(`[background] ${what} failed:`, err);
+
 function notify(message) {
-  chrome.notifications.create({
-    type: 'basic',
-    iconUrl: 'assets/icon128.png',
-    title: 'EVE Gatecheck Linker',
-    message
-  });
+  chrome.notifications
+    .create({
+      type: 'basic',
+      iconUrl: 'assets/icon128.png',
+      title: 'EVE Gatecheck Linker',
+      message
+    })
+    .catch((err) => {
+      console.error('[background] notifications.create failed:', err);
+      chrome.action.setBadgeBackgroundColor({ color: '#b42318' }).catch(logErr('setBadgeBackgroundColor'));
+      chrome.action.setBadgeText({ text: '!' }).catch(logErr('setBadgeText'));
+      chrome.action.setTitle({ title: message }).catch(logErr('setTitle'));
+      // One timer: a second click must not have its badge cleared by the first.
+      clearTimeout(badgeTimer);
+      badgeTimer = setTimeout(() => {
+        chrome.action.setBadgeText({ text: '' }).catch(logErr('setBadgeText'));
+        // An empty title restores the manifest's default_title.
+        chrome.action.setTitle({ title: '' }).catch(logErr('setTitle'));
+      }, 8000);
+    });
 }
 
-// WHY no encodeURIComponent on the name: readSelectedSystem has already limited
-// it to letters, digits, hyphens, spaces and apostrophes, and Gatecheck reads
-// the fragment as plain text. `destination` is checked against HUBS.
-function openGatecheck(systemName, destination) {
-  const gatecheckUrl = `https://eve-gatecheck.space/eve/#${systemName}:${destination}:shortest`;
-
-  openTab(gatecheckUrl, 'Gatecheck');
+// Pure: turns a scanner result into { url, label } or { message }. No chrome.*
+// calls, so tests can run it.
+// WHY no encodeURIComponent on the Gatecheck name: readSelectedSystem's allowlist
+// (letters, digits, hyphens, spaces, apostrophes) is what keeps `#:/?` out of the
+// fragment, and Gatecheck reads the fragment as plain text. Do not loosen that
+// regex without encoding here. `destination` is re-checked against HUBS.
+function routeFor(result, destination) {
+  // The result is structured-clone data from the page's context: check its
+  // shape rather than trusting it.
+  if (typeof result?.systemId === 'string' && /^\d{1,10}$/.test(result.systemId)) {
+    return {
+      url: `https://k-162.space/?system=${encodeURIComponent(result.systemId)}`,
+      label: 'k162'
+    };
+  }
+  if (typeof result?.name === 'string' && /^[A-Za-z0-9' -]{1,40}$/.test(result.name)) {
+    const hub = HUBS.includes(destination) ? destination : DEFAULT_DESTINATION;
+    return {
+      url: `https://eve-gatecheck.space/eve/#${result.name}:${hub}:shortest`,
+      label: 'Gatecheck'
+    };
+  }
+  // A null or malformed result has no `error` key and lands on the generic message.
+  // hasOwn: the error code is page-controlled, and `constructor` or `__proto__`
+  // would otherwise resolve to an inherited non-string.
+  const known = typeof result?.error === 'string' && Object.hasOwn(ERROR_MESSAGES, result.error);
+  return { message: known ? ERROR_MESSAGES[result.error] : 'Could not find a selected system.' };
 }
 
-function openK162(systemId) {
-  openTab(`https://k-162.space/?system=${encodeURIComponent(systemId)}`, 'k162');
-}
-
-function openTab(url, label) {
+function openTab(url, label, opener) {
   debug(`[background] Opening ${label}:`, url);
-  chrome.tabs.create({ url }, (tab) => {
+  // Open next to the Aperture tab so it is easy to find and close.
+  chrome.tabs.create({ url, index: opener.index + 1, openerTabId: opener.id }, (tab) => {
     if (chrome.runtime.lastError) {
       console.error(`[background] tabs.create (${label}) error:`, chrome.runtime.lastError);
     } else {
@@ -217,26 +253,17 @@ chrome.action.onClicked.addListener(async (tab) => {
     return;
   }
 
-  // The result is structured-clone data from the page's context: check its
-  // shape rather than trusting it.
   const result = results?.[0]?.result;
   debug('[background] Scanner returned:', result);
 
-  if (typeof result?.systemId === 'string' && /^\d{1,10}$/.test(result.systemId)) {
-    openK162(result.systemId);
+  const route = routeFor(result, destination);
+  if (route.url) {
+    openTab(route.url, route.label, tab);
     return;
   }
 
-  if (typeof result?.name === 'string' && result.name) {
-    openGatecheck(result.name, destination);
-    return;
-  }
-
-  // A null or malformed scanner result has no `error` key and lands on the
-  // generic message.
-  const message = ERROR_MESSAGES[result?.error] ?? 'Could not find a selected system.';
   console.warn('[background] No system read:', result?.error);
-  notify(message);
+  notify(route.message);
 });
 
 /* ============================== End of file: background.js ============================== */

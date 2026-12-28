@@ -1,13 +1,17 @@
 {
   "name": "eve-check-extension",
-  "version": "2.7.0",
+  "version": "2.8.0",
   "description": "Chrome extension: opens EVE Gatecheck (or k162 for wormhole systems) for the system selected on your Aperture map.",
   "private": true,
   "scripts": {
-    "test": "node tests/scanner.test.js"
+    "test": "node tests/scanner.test.js",
+    "package": "git archive --format=zip -o eve-gatecheck-linker.zip HEAD manifest.json background.js options.html options.css options.js assets/icon16.png assets/icon32.png assets/icon48.png assets/icon128.png"
   },
   "devDependencies": {
     "jsdom": "^26.0.0"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  }
 }
