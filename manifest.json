@@ -3,7 +3,7 @@
   "name": "EVE Gatecheck Linker",
   "version": "2.8",
   "description": "Opens an EVE Gatecheck route to your trade hub, or k162 for wormhole systems, for the system selected on your Aperture map.",
-  "minimum_chrome_version": "116",
+  "minimum_chrome_version": "121",
   "permissions": ["activeTab", "scripting", "notifications", "storage"],
   "background": {
     "service_worker": "background.js",
