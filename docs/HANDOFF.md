@@ -1,6 +1,6 @@
 # Handoff
 
-`docs/HANDOFF.md` — v1.1 — Last updated 2026-12-28
+`docs/HANDOFF.md` — v1.2 — Last updated 2026-12-28
 
 State after v2.9. Tests: `npm test`, 45/45 passing (fixtures, not live Aperture). CI runs them plus `web-ext lint`. `npx web-ext lint`: 0 errors, 1 expected warning (Firefox ignores `service_worker`).
 
@@ -23,12 +23,15 @@ State after v2.9. Tests: `npm test`, 45/45 passing (fixtures, not live Aperture)
 - Data disclosure answered: only "Website content" (the system name/ID read from the page and sent in the Gatecheck/k162 URL). No remote code.
 - `assets/screenshot-1280x800.png` is the store screenshot. Build the upload zip with `npm run package` (whitelist of manifest, scripts, options and icons). `tests/scanner.test.js` uses `new Function`, which a reviewer could flag as remote code.
 
+## Store status (2026-12-28)
+
+- The repo owner reports Chrome and Firefox fully tested in real browsers, all passing, and v2.9 submitted to both stores. Store review results are not known yet.
+- The same `npm run package` zip went to both stores. No build step or minifier, so no separate source upload.
+- AMO risk: `data_collection_permissions` is `none`, while the Chrome listing declares "Website content". Mozilla policy was not checked. If AMO rejects for this, declare `websiteContent` and bump the version.
+
 ## Not verified
 
-- The extension has not been loaded in Firefox, and Chrome was not re-checked after the manifest change. No AMO submission or signing has happened.
-
-- Nothing was run in a real browser or against live Aperture, Gatecheck or k162. Only the jsdom fixtures were run.
 - The allowlist and Intel host pinning are covered by fixtures only. A real system name with a character outside the allowlist would show "not a system"; check live data (apostrophes, non-ASCII names).
-- The parallel `executeScript` + storage read, the `storage.onChanged` listener and the v2.8 and v2.9 changes (immediate save, `notifications.create` promise + badge fallback, `openerTabId`/`index` tab placement, `minimum_chrome_version` 121) were not exercised in Chrome or Firefox. CI (`web-ext lint`) had not run on GitHub when this was written.
+- Not tried: Chrome older than 121 (blocked by `minimum_chrome_version`), and the badge fallback for a failed notification was not reported as exercised.
 - Not done: origin check before injecting (needs Aperture's hostname; see line above on the `tabs` permission). Optional ideas skipped: keyboard shortcut, route types, custom hub, reuse existing tab, dropping `notifications`, Chrome-only manifest.
 - Reviews (security, docs, dead code, optimization) ran on the pre-fix code. The fixes were not re-reviewed.
