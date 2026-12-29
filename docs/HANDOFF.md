@@ -1,6 +1,8 @@
 # Handoff
 
-State after v2.8. Tests: `npm test`, 44/44 passing (fixtures, not live Aperture). CI runs them plus `web-ext lint`. `npx web-ext lint`: 0 errors, 1 expected warning (Firefox ignores `service_worker`).
+`docs/HANDOFF.md` — v1.1 — Last updated 2026-12-28
+
+State after v2.9. Tests: `npm test`, 45/45 passing (fixtures, not live Aperture). CI runs them plus `web-ext lint`. `npx web-ext lint`: 0 errors, 1 expected warning (Firefox ignores `service_worker`).
 
 ## Firefox support
 
@@ -27,6 +29,6 @@ State after v2.8. Tests: `npm test`, 44/44 passing (fixtures, not live Aperture)
 
 - Nothing was run in a real browser or against live Aperture, Gatecheck or k162. Only the jsdom fixtures were run.
 - The allowlist and Intel host pinning are covered by fixtures only. A real system name with a character outside the allowlist would show "not a system"; check live data (apostrophes, non-ASCII names).
-- The parallel `executeScript` + storage read, the `storage.onChanged` listener and the v2.8 changes (immediate save, `notifications.create` promise + badge fallback, `openerTabId`/`index` tab placement, `minimum_chrome_version` 121) were not exercised in Chrome or Firefox. CI (`web-ext lint`) had not run on GitHub when this was written.
+- The parallel `executeScript` + storage read, the `storage.onChanged` listener and the v2.8 and v2.9 changes (immediate save, `notifications.create` promise + badge fallback, `openerTabId`/`index` tab placement, `minimum_chrome_version` 121) were not exercised in Chrome or Firefox. CI (`web-ext lint`) had not run on GitHub when this was written.
 - Not done: origin check before injecting (needs Aperture's hostname; see line above on the `tabs` permission). Optional ideas skipped: keyboard shortcut, route types, custom hub, reuse existing tab, dropping `notifications`, Chrome-only manifest.
 - Reviews (security, docs, dead code, optimization) ran on the pre-fix code. The fixes were not re-reviewed.

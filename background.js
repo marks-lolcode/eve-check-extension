@@ -1,5 +1,5 @@
 /* ========================================================================
-   File: background.js — v2.8 — Last updated 2026-12-28
+   File: background.js — v2.9 — Last updated 2026-12-28
    Purpose:
      1) On toolbar click, inject a scanner into the active tab that reads the
         currently-selected system out of Aperture's Inspector panel.

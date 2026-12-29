@@ -1,6 +1,6 @@
 ReadMe:
 
-EVE Gatecheck Linker — v2.8 — Last updated 2026-12-28
+EVE Gatecheck Linker — v2.9 — Last updated 2026-12-28
 
 This extension uses Aperture to open a check for whichever system you have
 selected:
@@ -18,7 +18,7 @@ on systems you have given an alias.
 Installation Instructions:
 1) Download this repository (Code -> Download ZIP on GitHub) and extract it
    somewhere on your computer, or clone it with git.
-2) In Chrome, click on the Extensions button or select Extensions -> Manage Extensions from the kebab menu.
+2) In Chrome (version 121 or newer), click on the Extensions button or select Extensions -> Manage Extensions from the kebab menu.
 3) Make sure Developer Mode is turned on (toggle in upper right corner)
 4) Click the button to "Load Unpacked"
 5) Navigate to the folder where you extracted the files (the one containing
