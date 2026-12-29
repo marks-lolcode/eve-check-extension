@@ -1,6 +1,6 @@
 # Maintaining EVE Gatecheck Linker
 
-`MAINTAINING.md` — v1.7 — Last updated 2026-10-27
+`MAINTAINING.md` — v1.8 — Last updated 2026-12-28
 
 For anyone changing this extension. End-user install/usage lives in `readme.txt`.
 
@@ -357,7 +357,7 @@ traces include the system name).
 |---|---|
 | `background.js` | Scanner + service worker. |
 | `options.html` / `options.css` / `options.js` | Options page. Destination hub only. |
-| `manifest.json` | MV3, shared by Chrome and Firefox. No `default_popup` — that is what makes `action.onClicked` fire. `background` lists both `service_worker` (Chrome) and `scripts` (Firefox); each browser ignores the other key and warns about it. `browser_specific_settings.gecko.id` is required for `storage.sync` on Firefox. Check with `npx web-ext lint`. |
+| `manifest.json` | MV3, shared by Chrome and Firefox. No `default_popup` — that is what makes `action.onClicked` fire. `background` lists both `service_worker` (Chrome) and `scripts` (Firefox); each browser ignores the other key and warns about it. Chrome before 121 refuses to load such a manifest, hence `minimum_chrome_version` 121. `browser_specific_settings.gecko.id` is required for `storage.sync` on Firefox. Check with `npx web-ext lint`. |
 | `assets/icon*.png` | 16/32/48/128. Also the notification icon. |
 | `assets/screenshot-1280x800.png` | Chrome Web Store listing screenshot. Not loaded by the extension; leave it out of the upload zip (`npm run package` already does; it zips the last **commit**, so commit first). |
 | `tests/scanner.test.js` | jsdom tests for the scanner. |
